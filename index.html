@@ -2,7 +2,8 @@
 <html lang="cs">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d4ed8">
 <title>Bytové domy okres Zlín – mapa pro revitalizace</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -11,138 +12,245 @@
 <!-- Volitelný soubor s API klíčem: window.MAPY_API_KEY = "..."; (není v Gitu) -->
 <script src="config.js" onerror="void 0"></script>
 <style>
-:root{--bg:#f5f3ee;--panel:#fff;--line:#e4e0d8;--ink:#1c1917;--mute:#57534e;--blue:#1d4ed8;--hi:#c2410c;--mid:#d97706;--lo:#15803d}
+/* =====================================================================
+   Mobile first: základní styly jsou pro telefon, @media (min-width:900px)
+   níže přepíná na rozložení pro počítač (boční panel + karta vpravo).
+   ===================================================================== */
+:root{--bg:#f5f3ee;--panel:#fff;--line:#e4e0d8;--ink:#1c1917;--mute:#57534e;--blue:#1d4ed8;--hi:#c2410c;--mid:#d97706;--lo:#15803d;
+      --safe-b:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box}
-body{margin:0;font-family:Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);height:100vh;display:flex;flex-direction:column}
+html,body{height:100%}
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);display:flex;flex-direction:column;overflow:hidden;
+     -webkit-tap-highlight-color:transparent}
 button,select,input{font:inherit}
+button{cursor:pointer}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
-header{display:flex;align-items:center;gap:14px;padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
-header h1{margin:0;font-size:16px}
-header .sub{font-size:12px;color:var(--mute)}
-header .cnt{margin-left:auto;font-size:13px;font-weight:600}
-#keybox{display:none;gap:6px;align-items:center;font-size:12px}
-#keybox input{padding:5px 8px;border:1px solid #d6d1c7;border-radius:6px;width:260px}
-#keybox button{padding:5px 10px;border:0;border-radius:6px;background:var(--blue);color:#fff;cursor:pointer}
+/* --- hlavička ------------------------------------------------------- */
+header{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);flex:0 0 auto;min-height:48px}
+header h1{margin:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+header .sub{display:none;font-size:12px;color:var(--mute)}
+header .cnt{font-size:12px;font-weight:600;white-space:nowrap}
+#keybtn{display:none;border:1px solid #d6d1c7;background:#fff;border-radius:8px;width:40px;height:36px;font-size:16px}
+#keybtn.need{display:inline-block;border-color:var(--hi);color:var(--hi)}
+/* dialog pro API klíč */
+#keydlg{position:fixed;inset:0;z-index:3000;background:rgba(28,25,23,.45);display:none;align-items:center;justify-content:center;padding:16px}
+#keydlg.show{display:flex}
+#keydlg .box{background:#fff;border-radius:14px;padding:18px;width:100%;max-width:420px;display:flex;flex-direction:column;gap:10px;font-size:13px}
+#keydlg input{padding:10px 12px;border:1px solid #d6d1c7;border-radius:8px;width:100%}
+#keydlg .row{display:flex;gap:8px;justify-content:flex-end}
+#keydlg button{padding:10px 14px;border-radius:8px;border:1px solid #d6d1c7;background:#fff;min-height:44px}
+#keydlg button.p{background:var(--blue);color:#fff;border-color:var(--blue)}
 
-.wrap{display:flex;flex:1;min-height:0}
-aside{width:300px;flex:0 0 300px;background:var(--panel);border-right:1px solid var(--line);padding:14px;display:flex;flex-direction:column;gap:14px;overflow:auto}
-aside h2{margin:0;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#78716c}
-.f{display:flex;flex-direction:column;gap:6px;font-size:13px}
-.f input[type=text],.f select,.f input[type=number]{padding:7px 10px;border:1px solid #d6d1c7;border-radius:8px;background:#fff;width:100%}
-.chk{display:flex;align-items:center;gap:8px;min-height:30px;font-size:13px;cursor:pointer}
-.dot{width:11px;height:11px;border-radius:50%;display:inline-block;flex:0 0 auto}
-#list{display:flex;flex-direction:column;gap:4px;font-size:12px}
-#list button{text-align:left;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 9px;cursor:pointer;display:flex;gap:8px;align-items:center}
-#list button:hover{background:#f5f3ee}
-#list button.on{border-color:var(--blue);background:#eef2ff}
-.leg{font-size:12px;color:var(--mute);padding-top:10px;border-top:1px solid var(--line)}
-
+/* --- plocha s mapou --------------------------------------------------- */
+.wrap{display:flex;flex:1;min-height:0;position:relative}
 main{flex:1;min-width:0;position:relative}
-#map{position:absolute;inset:0;background:#ebe7df;cursor:crosshair}
+#map{position:absolute;inset:0;background:#ebe7df}
 .leaflet-container{font-family:inherit}
 .leaflet-interactive{cursor:pointer}
+/* větší ovládací prvky Leafletu pro prst */
+.leaflet-touch .leaflet-bar a{width:40px;height:40px;line-height:40px;font-size:20px}
+.leaflet-touch .leaflet-control-layers-toggle{width:40px;height:40px}
 
-/* Pravý panel: karta domu + panorama */
-#card{position:absolute;top:14px;right:14px;bottom:14px;z-index:1000;width:400px;max-width:calc(100% - 28px);background:#fff;border-radius:14px;box-shadow:0 8px 28px rgba(28,25,23,.16);display:none;flex-direction:column;font-size:13px;overflow:hidden}
+/* plovoucí tlačítka nad mapou (jen mobil) */
+#fab{position:absolute;left:12px;right:12px;bottom:calc(12px + var(--safe-b));z-index:900;display:flex;gap:8px;justify-content:center;pointer-events:none}
+#fab button{pointer-events:auto;border:0;border-radius:999px;padding:0 18px;min-height:46px;font-weight:600;font-size:14px;background:#fff;color:var(--ink);
+            box-shadow:0 6px 20px rgba(28,25,23,.22);display:flex;align-items:center;gap:8px}
+#fab button.p{background:var(--blue);color:#fff}
+#fab .badge{background:#eef2ff;color:var(--blue);border-radius:999px;padding:2px 8px;font-size:12px}
+#fab button.p .badge{background:rgba(255,255,255,.22);color:#fff}
+
+/* --- panel filtrů + seznam (mobil: spodní "sheet") ------------------- */
+#scrim{position:absolute;inset:0;z-index:950;background:rgba(28,25,23,.35);display:none}
+#scrim.show{display:block}
+aside{position:absolute;left:0;right:0;bottom:0;z-index:960;max-height:82%;background:var(--panel);border-radius:18px 18px 0 0;
+      box-shadow:0 -8px 28px rgba(28,25,23,.18);transform:translateY(105%);transition:transform .25s ease;display:flex;flex-direction:column}
+aside.show{transform:translateY(0)}
+aside .grab{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;padding:10px 14px 6px}
+aside .grab::before{content:"";position:absolute;left:50%;top:8px;width:40px;height:4px;border-radius:2px;background:#d6d1c7;transform:translateX(-50%)}
+aside .grab h2{margin:8px 0 0;font-size:14px;letter-spacing:0;text-transform:none;color:var(--ink)}
+aside .grab button{border:0;background:transparent;font-size:22px;width:44px;height:44px;margin-top:4px}
+aside .tabs{display:flex;gap:6px;padding:0 14px 8px;flex:0 0 auto}
+aside .tabs button{flex:1;min-height:40px;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:600;font-size:13px}
+aside .tabs button.on{background:#eef2ff;border-color:var(--blue);color:var(--blue)}
+aside .pane{display:none;flex-direction:column;gap:14px;padding:4px 14px calc(16px + var(--safe-b));overflow:auto;flex:1;min-height:0}
+aside .pane.on{display:flex}
+aside h2{margin:0;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#78716c}
+.f{display:flex;flex-direction:column;gap:6px;font-size:13px}
+.f input[type=text],.f select,.f input[type=number]{padding:10px 12px;border:1px solid #d6d1c7;border-radius:8px;background:#fff;width:100%;min-height:44px}
+.f input[type=range]{width:100%;height:32px}
+.chk{display:flex;align-items:center;gap:10px;min-height:40px;font-size:13px;cursor:pointer}
+.chk input{width:20px;height:20px}
+.dot{width:11px;height:11px;border-radius:50%;display:inline-block;flex:0 0 auto}
+#list{display:flex;flex-direction:column;gap:6px;font-size:13px}
+#list button{text-align:left;border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 12px;display:flex;gap:10px;align-items:center;min-height:48px}
+#list button.on{border-color:var(--blue);background:#eef2ff}
+.leg{font-size:12px;color:var(--mute);padding-top:10px;border-top:1px solid var(--line)}
+#reset{min-height:44px;border-radius:10px;border:1px solid #d6d1c7;background:#fff;font-weight:600}
+
+/* --- karta domu + panorama (mobil: spodní panel) ---------------------- */
+#card{position:absolute;left:0;right:0;bottom:0;z-index:1000;max-height:78%;background:#fff;border-radius:18px 18px 0 0;
+      box-shadow:0 -8px 28px rgba(28,25,23,.2);display:none;flex-direction:column;font-size:13px;overflow:hidden}
 #card.show{display:flex}
-#card .head{padding:14px 44px 10px 16px;border-bottom:1px solid var(--line)}
+#card.big{top:0;max-height:none;border-radius:0}
+#card .head{padding:12px 48px 10px 16px;border-bottom:1px solid var(--line);flex:0 0 auto}
 #card h3{margin:0;font-size:16px}
-#card .body{padding:12px 16px 16px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+#card .body{padding:12px 16px calc(16px + var(--safe-b));overflow:auto;display:flex;flex-direction:column;gap:12px;flex:1;min-height:0}
 #card .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #card .k{color:#78716c;font-size:11px}
 #card .v{font-weight:600}
 .pill{font-size:11px;font-weight:600;padding:4px 9px;border-radius:999px;color:#fff;white-space:nowrap;display:inline-block}
-.links{display:flex;gap:6px;flex-wrap:wrap}
-.links a,.links button{font-size:12px;font-weight:600;padding:8px 11px;border-radius:8px;text-decoration:none;color:var(--ink);border:1px solid #d6d1c7;background:#fff;cursor:pointer}
+.links{display:flex;gap:8px;flex-wrap:wrap}
+.links a{font-size:13px;font-weight:600;padding:0 14px;min-height:44px;display:inline-flex;align-items:center;border-radius:10px;text-decoration:none;color:var(--ink);border:1px solid #d6d1c7;background:#fff}
 .links a.p{background:var(--blue);color:#fff;border-color:var(--blue)}
-#close{position:absolute;top:8px;right:8px;border:0;background:transparent;font-size:20px;cursor:pointer;width:32px;height:32px;z-index:2}
+#close{position:absolute;top:6px;right:6px;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:22px;width:40px;height:40px;border-radius:50%;z-index:3}
 .note{font-size:12px;color:var(--mute);background:#f5f3ee;border-radius:8px;padding:8px 10px;line-height:1.45}
+.note a{color:var(--blue)}
 
-/* Panorama */
+/* panorama */
 #panowrap{position:relative;background:#111;flex:0 0 auto}
-#pano{width:100%;height:260px}
+#pano{width:100%;height:220px}
+#card.big #pano{height:55vh}
 #panomsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ddd;font-size:13px;text-align:center;padding:12px;pointer-events:none}
 #panomsg:empty{display:none}
-#panotitle{position:absolute;left:10px;top:8px;color:#fff;font-size:11px;background:rgba(0,0,0,.5);padding:3px 8px;border-radius:6px;pointer-events:none}
-#panobig{position:absolute;right:8px;top:6px;border:0;background:rgba(0,0,0,.55);color:#fff;border-radius:6px;padding:4px 8px;cursor:pointer;font-size:12px}
-#card.big{width:calc(100% - 28px)}
-#card.big #pano{height:60vh}
+#panotitle{position:absolute;left:10px;bottom:8px;color:#fff;font-size:11px;background:rgba(0,0,0,.5);padding:3px 8px;border-radius:6px;pointer-events:none;max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#panobig{position:absolute;right:52px;top:6px;border:0;background:rgba(0,0,0,.55);color:#fff;border-radius:50%;width:40px;height:40px;font-size:16px}
+
+/* =====================================================================
+   Počítač / tablet na šířku
+   ===================================================================== */
+@media (min-width:900px){
+  header{padding:10px 18px;gap:14px}
+  header h1{font-size:16px;flex:0 1 auto}
+  header .sub{display:inline}
+  header .cnt{margin-left:auto;font-size:13px}
+  #fab,#scrim{display:none!important}
+  aside{position:static;transform:none;max-height:none;width:300px;flex:0 0 300px;border-radius:0;box-shadow:none;border-right:1px solid var(--line);transition:none}
+  aside .grab,aside .tabs{display:none}
+  aside .pane{display:flex;padding:14px;flex:0 0 auto;overflow:visible}
+  aside{overflow:auto}
+  .f input[type=text],.f select,.f input[type=number]{padding:7px 10px;min-height:0}
+  .chk{min-height:32px}
+  .chk input{width:auto;height:auto}
+  #list button{padding:7px 9px;min-height:0;font-size:12px}
+  #card{left:auto;top:14px;right:14px;bottom:14px;width:400px;max-width:calc(100% - 28px);max-height:none;border-radius:14px;box-shadow:0 8px 28px rgba(28,25,23,.16)}
+  #card.big{top:14px;width:calc(100% - 28px);border-radius:14px}
+  #pano{height:260px}
+  #card.big #pano{height:60vh}
+  .links a{min-height:36px;font-size:12px;padding:0 11px}
+}
 </style>
 </head>
 <body>
 <header>
-  <h1>Bytové domy okres Zlín – revitalizace</h1>
+  <h1>Bytové domy okres Zlín</h1>
   <span class="sub">RÚIAN (ČÚZK) · ≥ 5 bytů · do 1995 · IROP · SVJ · ortofoto · panorama Mapy.com</span>
-  <span id="keybox"><span>API klíč Mapy.com:</span><input type="password" id="key" placeholder="vlož klíč (uloží se jen v prohlížeči)"><button id="keyok">Použít</button></span>
+  <button id="keybtn" title="API klíč Mapy.com" aria-label="API klíč Mapy.com">🔑</button>
   <span class="cnt" id="cnt">…</span>
 </header>
 
-<div class="wrap">
-<aside>
-  <div class="f"><h2>Hledat</h2><input type="text" id="q" placeholder="ulice, č. p., SVJ, IČO, jméno"></div>
-  <div class="f"><h2>Priorita (odhad)</h2>
-    <label class="chk"><input type="checkbox" class="pri" value="vysoká" checked><span class="dot" style="background:var(--hi)"></span>Vysoká – nejstarší, panel, velké</label>
-    <label class="chk"><input type="checkbox" class="pri" value="střední" checked><span class="dot" style="background:var(--mid)"></span>Střední</label>
-    <label class="chk"><input type="checkbox" class="pri" value="nižší" checked><span class="dot" style="background:var(--lo)"></span>Nižší</label>
-    <label class="chk"><input type="checkbox" class="pri" value="hotovo" checked><span class="dot" style="background:#6b7280"></span>Hotovo – zatepleno</label>
-    <label class="chk"><input type="checkbox" class="pri" value="ověřit"><span class="dot" style="background:#374151"></span>Ověřit – chyba evidence</label>
+<!-- dialog pro API klíč -->
+<div id="keydlg" role="dialog" aria-modal="true">
+  <div class="box">
+    <b>API klíč Mapy.com</b>
+    <span>Bez klíče se nenačte podklad mapy ani panorama. Klíč se uloží jen v tomto prohlížeči.</span>
+    <input type="password" id="key" placeholder="vlož API klíč" autocomplete="off">
+    <div class="row"><button id="keycancel">Zavřít</button><button id="keyok" class="p">Použít</button></div>
   </div>
-  <div class="f"><label for="rok">Rok dokončení do: <b id="rokv">1995</b></label><input type="range" id="rok" min="1900" max="1995" value="1995"></div>
-  <div class="f"><label for="byty">Min. počet bytů</label><input type="number" id="byty" value="5" min="5"></div>
-  <div class="f"><label for="kon">Konstrukce</label><select id="kon"><option value="">Vše</option></select></div>
-  <div class="f"><label for="obec">Obec</label><select id="obec"><option value="">Vše</option></select></div>
-  <div class="f"><label for="cast">Část obce</label><select id="cast"><option value="">Vše</option></select></div>
-  <div class="f"><label for="zaver">Zateplení – závěr</label><select id="zaver"><option value="">Vše</option><option value="ZATEPLENO">zatepleno (jisté)</option><option value="pravděpodobně zatepleno">pravděpodobně zatepleno</option><option value="možná zatepleno">možná zatepleno (auto)</option><option value="NEZATEPLENO">NEZATEPLENO (jisté)</option><option value="pravděpodobně nezatepleno">pravděpodobně nezatepleno</option><option value="možná nezatepleno">možná nezatepleno (auto)</option><option value="PROBÍHÁ">probíhá rekonstrukce</option><option value="neověřeno">neověřeno</option><option value="OVĚŘIT">ověřit – garáže?</option></select></div>
-  <div class="f"><label for="svjf">SVJ</label><select id="svjf"><option value="">Vše</option><option value="ano">jen se SVJ (kontakt)</option><option value="ne">jen bez SVJ</option></select></div>
-  <div class="f"><label for="obchf">Stav obchodu</label><select id="obchf"><option value="">Vše</option></select></div>
-  <div class="f"><h2>Seznam (<span id="lcnt"></span>)</h2><div id="list"></div></div>
-  <div class="leg">Klik na dům = karta + panorama fasády. Klik do mapy = panorama z toho místa. Podklad a panorama: Mapy.com (Seznam.cz).</div>
-</aside>
+</div>
+
+<div class="wrap">
 <main>
   <div id="map"></div>
+
+  <!-- plovoucí tlačítka (mobil) -->
+  <div id="fab">
+    <button id="btn-filtry" class="p">Filtry <span class="badge" id="fcnt">…</span></button>
+    <button id="btn-seznam">Seznam</button>
+  </div>
+  <div id="scrim"></div>
+
+  <!-- karta domu + panorama -->
   <section id="card" aria-live="polite">
     <button id="close" aria-label="Zavřít">×</button>
     <div id="panowrap">
       <div id="pano"></div>
       <div id="panotitle"></div>
       <div id="panomsg"></div>
-      <button id="panobig" title="Zvětšit / zmenšit">⤢</button>
+      <button id="panobig" title="Zvětšit / zmenšit" aria-label="Zvětšit panorama">⤢</button>
     </div>
     <div class="head"><h3 id="c-adr"></h3><div style="color:#57534e;font-size:12px" id="c-sub"></div></div>
     <div class="body" id="c-body">
       <div><span class="pill" id="c-pri"></span> <span class="pill" id="c-obch" style="background:#78716c"></span></div>
+      <div class="links" id="c-links"></div>
       <div class="grid" id="c-grid"></div>
       <div class="note" id="c-note"></div>
       <div class="note" id="c-svj"></div>
-      <div class="links" id="c-links"></div>
     </div>
   </section>
 </main>
+
+<!-- filtry + seznam (mobil: spodní panel, počítač: levý sloupec) -->
+<aside id="aside">
+  <div class="grab"><h2 id="aside-title">Filtry</h2><button id="aside-close" aria-label="Zavřít">×</button></div>
+  <div class="tabs"><button id="tab-filtry" class="on">Filtry</button><button id="tab-seznam">Seznam (<span id="lcnt"></span>)</button></div>
+
+  <div class="pane on" id="pane-filtry">
+    <div class="f"><h2>Hledat</h2><input type="text" id="q" placeholder="ulice, č. p., SVJ, IČO"></div>
+    <div class="f"><h2>Priorita (odhad)</h2>
+      <label class="chk"><input type="checkbox" class="pri" value="vysoká" checked><span class="dot" style="background:var(--hi)"></span>Vysoká – nejstarší, panel, velké</label>
+      <label class="chk"><input type="checkbox" class="pri" value="střední" checked><span class="dot" style="background:var(--mid)"></span>Střední</label>
+      <label class="chk"><input type="checkbox" class="pri" value="nižší" checked><span class="dot" style="background:var(--lo)"></span>Nižší</label>
+      <label class="chk"><input type="checkbox" class="pri" value="hotovo" checked><span class="dot" style="background:#6b7280"></span>Hotovo – zatepleno</label>
+      <label class="chk"><input type="checkbox" class="pri" value="ověřit"><span class="dot" style="background:#374151"></span>Ověřit – chyba evidence</label>
+    </div>
+    <div class="f"><label for="rok">Rok dokončení do: <b id="rokv">1995</b></label><input type="range" id="rok" min="1900" max="1995" value="1995"></div>
+    <div class="f"><label for="byty">Min. počet bytů</label><input type="number" id="byty" value="5" min="5" inputmode="numeric"></div>
+    <div class="f"><label for="kon">Konstrukce</label><select id="kon"><option value="">Vše</option></select></div>
+    <div class="f"><label for="obec">Obec</label><select id="obec"><option value="">Vše</option></select></div>
+    <div class="f"><label for="cast">Část obce</label><select id="cast"><option value="">Vše</option></select></div>
+    <div class="f"><label for="zaver">Zateplení – závěr</label><select id="zaver"><option value="">Vše</option><option value="ZATEPLENO">zatepleno (jisté)</option><option value="pravděpodobně zatepleno">pravděpodobně zatepleno</option><option value="možná zatepleno">možná zatepleno (auto)</option><option value="NEZATEPLENO">NEZATEPLENO (jisté)</option><option value="pravděpodobně nezatepleno">pravděpodobně nezatepleno</option><option value="možná nezatepleno">možná nezatepleno (auto)</option><option value="PROBÍHÁ">probíhá rekonstrukce</option><option value="neověřeno">neověřeno</option><option value="OVĚŘIT">ověřit – garáže?</option></select></div>
+    <div class="f"><label for="svjf">SVJ</label><select id="svjf"><option value="">Vše</option><option value="ano">jen se SVJ (kontakt)</option><option value="ne">jen bez SVJ</option></select></div>
+    <div class="f"><label for="obchf">Stav obchodu</label><select id="obchf"><option value="">Vše</option></select></div>
+    <button id="reset">Zrušit filtry</button>
+    <div class="leg">Klepnutí na dům = karta + panorama fasády. Klepnutí do mapy = panorama z toho místa. Podklad a panorama: Mapy.com (Seznam.cz).</div>
+  </div>
+
+  <div class="pane" id="pane-seznam">
+    <div class="f"><h2>Seznam domů podle filtru</h2><div id="list"></div></div>
+  </div>
+</aside>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 // ---------------------------------------------------------------------------
-// 1) API klíč Mapy.com – z config.js, nebo z localStorage, nebo z políčka v hlavičce
+// 1) API klíč Mapy.com – z config.js, nebo z localStorage, nebo z dialogu
 // ---------------------------------------------------------------------------
 var API_KEY = window.MAPY_API_KEY || localStorage.getItem('mapy_api_key') || '';
 function el(id){ return document.getElementById(id); }
-if (!API_KEY) { el('keybox').style.display = 'flex'; }
+var isMobile = function(){ return window.matchMedia('(max-width: 899px)').matches; };
+
+function keyDialog(show){ el('keydlg').classList.toggle('show', !!show); if (show) setTimeout(function(){ el('key').focus(); }, 50); }
+el('keybtn').onclick = function(){ keyDialog(true); };
+el('keycancel').onclick = function(){ keyDialog(false); };
 el('keyok').onclick = function(){
   var k = el('key').value.trim();
   if (!k) return;
   localStorage.setItem('mapy_api_key', k);
   location.reload();
 };
+el('key').addEventListener('keydown', function(e){ if (e.key==='Enter') el('keyok').click(); });
+if (!API_KEY) { el('keybtn').classList.add('need'); keyDialog(true); }
+else { el('keybtn').style.display = 'inline-block'; }
 
 // ---------------------------------------------------------------------------
-// 2) Mapa Leaflet s dlaždicemi Mapy.com (základní / letecká)
+// 2) Mapa Leaflet s dlaždicemi Mapy.com (základní / letecká / turistická)
 // ---------------------------------------------------------------------------
 var COL = {"vysoká":"#c2410c","střední":"#d97706","nižší":"#15803d","hotovo":"#6b7280","ověřit":"#374151"};
 // preferCanvas: body a obrysy se kreslí do canvasu (rychlé i pro tisíce domů)
-var map = L.map('map', {zoomControl:true, preferCanvas:true}).setView([49.22, 17.67], 11);
-L.control.scale({imperial:false}).addTo(map);
+var map = L.map('map', {zoomControl:true, preferCanvas:true, tap:true}).setView([49.22, 17.67], 11);
+L.control.scale({imperial:false, position:'bottomright'}).addTo(map);
 
 var retina = L.Browser.retina ? '@2x' : '';
 var attrib = '<a href="https://api.mapy.com/copyright" target="_blank">&copy; Seznam.cz a.s. a další</a>';
@@ -150,12 +258,10 @@ function mapyLayer(set){
   return L.tileLayer('https://api.mapy.com/v1/maptiles/' + set + '/256' + retina + '/{z}/{x}/{y}?apikey=' + API_KEY,
                      {minZoom:0, maxZoom:19, attribution:attrib});
 }
-var lyrBasic  = mapyLayer('basic');
-var lyrAerial = mapyLayer('aerial');
-var lyrOutdoor= mapyLayer('outdoor');
 if (API_KEY) {
+  var lyrBasic = mapyLayer('basic'), lyrAerial = mapyLayer('aerial'), lyrOutdoor = mapyLayer('outdoor');
   lyrBasic.addTo(map);
-  L.control.layers({'Základní':lyrBasic, 'Letecká':lyrAerial, 'Turistická':lyrOutdoor}, null, {position:'topleft'}).addTo(map);
+  L.control.layers({'Základní':lyrBasic, 'Letecká':lyrAerial, 'Turistická':lyrOutdoor}, null, {position:'topright'}).addTo(map);
 }
 // Logo Mapy.com (vyžadují podmínky použití API)
 var LogoControl = L.Control.extend({
@@ -170,12 +276,12 @@ var LogoControl = L.Control.extend({
 new LogoControl().addTo(map);
 
 // ---------------------------------------------------------------------------
-// 3) Panorama – jedna instance v pravém panelu, znovu se vytváří pro každé místo
+// 3) Panorama – jedna instance v kartě, znovu se vytváří pro každé místo
 // ---------------------------------------------------------------------------
 var panoObj = null;
 function panoShow(lat, lon, title){
   el('panotitle').textContent = title || '';
-  el('panomsg').textContent = API_KEY ? 'Načítám panorama…' : 'Chybí API klíč Mapy.com (viz hlavička).';
+  el('panomsg').textContent = API_KEY ? 'Načítám panorama…' : 'Chybí API klíč Mapy.com (tlačítko 🔑 nahoře).';
   if (panoObj) { try { panoObj.destroy(); } catch(e){} panoObj = null; }
   el('pano').innerHTML = '';
   if (!API_KEY || typeof Panorama === 'undefined') return;
@@ -197,12 +303,37 @@ function panoShow(lat, lon, title){
       el('panomsg').textContent = '';
       if (p.info && p.info.date) el('panotitle').textContent = (title ? title + ' · ' : '') + 'snímek ' + p.info.date;
     }
-  }).catch(function(e){ el('panomsg').textContent = 'Panorama se nepodařilo načíst.'; });
+  }).catch(function(){ el('panomsg').textContent = 'Panorama se nepodařilo načíst.'; });
 }
 el('panobig').onclick = function(){ el('card').classList.toggle('big'); };
 
 // ---------------------------------------------------------------------------
-// 4) Data domů, filtry, seznam
+// 4) Spodní panel s filtry / seznamem (mobil)
+// ---------------------------------------------------------------------------
+function asideOpen(tab){
+  el('aside').classList.add('show'); el('scrim').classList.add('show');
+  showTab(tab || 'filtry');
+}
+function asideClose(){ el('aside').classList.remove('show'); el('scrim').classList.remove('show'); }
+function showTab(name){
+  el('pane-filtry').classList.toggle('on', name==='filtry');
+  el('pane-seznam').classList.toggle('on', name==='seznam');
+  el('tab-filtry').classList.toggle('on', name==='filtry');
+  el('tab-seznam').classList.toggle('on', name==='seznam');
+  el('aside-title').textContent = name==='filtry' ? 'Filtry' : 'Seznam domů';
+  if (!isMobile()) { el('pane-filtry').classList.add('on'); el('pane-seznam').classList.add('on'); }
+}
+el('btn-filtry').onclick = function(){ asideOpen('filtry'); };
+el('btn-seznam').onclick = function(){ asideOpen('seznam'); };
+el('aside-close').onclick = asideClose;
+el('scrim').onclick = asideClose;
+el('tab-filtry').onclick = function(){ showTab('filtry'); };
+el('tab-seznam').onclick = function(){ showTab('seznam'); };
+window.addEventListener('resize', function(){ showTab(el('tab-seznam').classList.contains('on') ? 'seznam' : 'filtry'); });
+showTab('filtry');
+
+// ---------------------------------------------------------------------------
+// 5) Data domů, filtry, seznam
 // ---------------------------------------------------------------------------
 var domy = [], markers = {}, selId = null, footLayer = L.layerGroup();
 
@@ -215,21 +346,21 @@ fetch('domy.json').then(function(r){ return r.json(); }).then(function(d){
 
   d.forEach(function(x){
     if (!x.lat) return;
-    // obrysy budov (jen při velkém přiblížení, viz níže)
     (x.obrys||[]).forEach(function(poly){
       var pg = L.polygon(poly, {color:COL[x.priorita], weight:1.5, fillOpacity:.3});
       pg.on('click', function(ev){ L.DomEvent.stop(ev); select(x.kod, false); });
       pg.addTo(footLayer);
     });
-    var m = L.circleMarker([x.lat,x.lon], {radius:6, color:'#fff', weight:1.5, fillColor:COL[x.priorita], fillOpacity:1});
+    // na mobilu větší terč pro prst
+    var m = L.circleMarker([x.lat,x.lon], {radius: isMobile()?8:6, color:'#fff', weight:1.5, fillColor:COL[x.priorita], fillOpacity:1});
     m.on('click', function(ev){ L.DomEvent.stop(ev); select(x.kod, false); });
-    m.bindTooltip(x.obec+': '+x.adresa+' ('+(x.rok||'?')+', '+x.byty+' b.)');
+    if (!isMobile()) m.bindTooltip(x.obec+': '+x.adresa+' ('+(x.rok||'?')+', '+x.byty+' b.)');
     markers[x.kod] = m; m.addTo(map);
   });
   function toggleFoot(){ if (map.getZoom()>=16) { if(!map.hasLayer(footLayer)) footLayer.addTo(map); } else if (map.hasLayer(footLayer)) map.removeLayer(footLayer); }
   map.on('zoomend', toggleFoot); toggleFoot();
   apply();
-}).catch(function(){ el('cnt').textContent = 'domy.json se nenačetl – spusť stránku přes http (viz README)'; });
+}).catch(function(){ el('cnt').textContent = 'domy.json se nenačetl'; });
 
 function pass(x){
   var pri = Array.prototype.slice.call(document.querySelectorAll('.pri:checked')).map(function(c){ return c.value; });
@@ -263,21 +394,29 @@ function apply(){
     var b=document.createElement('button');
     b.innerHTML='<span class="dot" style="background:'+COL[x.priorita]+'"></span><span>'+x.obec+': '+x.adresa+'<br><span style="color:#78716c">'+(x.rok||'?')+' · '+x.byty+' bytů · '+(x.konstrukce||'').split(',')[0]+'</span></span>';
     if (x.kod===selId) b.className='on';
-    b.onclick=function(){ select(x.kod, true); };
+    b.onclick=function(){ asideClose(); select(x.kod, true); };
     list.appendChild(b);
   });
-  el('cnt').textContent = n+' domů z '+domy.length;
+  el('cnt').textContent = n+' / '+domy.length;
+  el('fcnt').textContent = n;
   el('lcnt').textContent = n>150 ? '150 z '+n : n;
 }
+el('reset').onclick = function(){
+  el('q').value=''; el('rok').value=1995; el('rokv').textContent='1995'; el('byty').value=5;
+  ['kon','obec','cast','zaver','svjf','obchf'].forEach(function(id){ el(id).value=''; });
+  Array.prototype.forEach.call(document.querySelectorAll('.pri'), function(c){ c.checked = c.value!=='ověřit'; });
+  apply();
+};
 
 // ---------------------------------------------------------------------------
-// 5) Karta domu + panorama na fasádu
+// 6) Karta domu + panorama na fasádu
 // ---------------------------------------------------------------------------
 function select(kod, pan){
   selId = kod;
   var x = domy.filter(function(d){ return d.kod===kod; })[0]; if(!x) return;
-  Object.keys(markers).forEach(function(k){ markers[k].setStyle({radius:6, weight:1.5}); });
-  markers[kod].setStyle({radius:10, weight:3}); markers[kod].bringToFront();
+  var r = isMobile()?8:6;
+  Object.keys(markers).forEach(function(k){ markers[k].setStyle({radius:r, weight:1.5}); });
+  markers[kod].setStyle({radius:r+4, weight:3}); markers[kod].bringToFront();
   if (pan) map.setView([x.lat,x.lon], Math.max(map.getZoom(),17));
 
   el('c-adr').textContent = x.adresa;
@@ -294,8 +433,11 @@ function select(kod, pan){
   el('c-svj').innerHTML = x.svj_ico
     ? '<b>'+x.svj_nazev+'</b><br>IČO '+x.svj_ico+' · sídlo '+x.svj_sidlo+(x.svj_statutari?'<br>'+x.svj_statutari:'')+' · <a href="'+x.svj_url+'" target="_blank" rel="noopener">rejstřík</a>'
     : 'Bez SVJ v rejstříku – pravděpodobně družstvo, město nebo jeden vlastník (ověř v katastru).';
-  el('c-links').innerHTML = '<a class="p" href="'+x.pano_url+'" target="_blank" rel="noopener">Panorama na Mapy.com</a>'
-    + '<a href="'+x.mapy_url+'" target="_blank" rel="noopener">Mapy.com</a>'
+  // navigace: na mobilu otevře aplikaci Mapy.com, jinak web
+  var nav = 'https://mapy.com/fnc/v1/route?end='+x.lon+','+x.lat;
+  el('c-links').innerHTML = '<a class="p" href="'+x.pano_url+'" target="_blank" rel="noopener">Panorama Mapy.com</a>'
+    + '<a href="'+nav+'" target="_blank" rel="noopener">Navigovat</a>'
+    + '<a href="'+x.mapy_url+'" target="_blank" rel="noopener">Mapa</a>'
     + '<a href="'+x.vdp_url+'" target="_blank" rel="noopener">RÚIAN</a>'
     + '<a href="https://nahlizenidokn.cuzk.gov.cz/" target="_blank" rel="noopener">Katastr</a>';
   el('card').classList.add('show');
@@ -304,13 +446,14 @@ function select(kod, pan){
   apply();
 }
 
-// Klik do volné mapy = panorama z toho místa (bez karty domu)
+// Klepnutí do volné mapy = panorama z toho místa (bez karty domu)
 map.on('click', function(e){
   selId = null;
-  Object.keys(markers).forEach(function(k){ markers[k].setStyle({radius:6, weight:1.5}); });
+  var r = isMobile()?8:6;
+  Object.keys(markers).forEach(function(k){ markers[k].setStyle({radius:r, weight:1.5}); });
   el('card').classList.add('show');
   el('c-adr').textContent = 'Panorama – volný bod';
-  el('c-sub').textContent = e.latlng.lat.toFixed(5)+', '+e.latlng.lng.toFixed(5)+' · pro kartu domu klikni na barevný bod';
+  el('c-sub').textContent = e.latlng.lat.toFixed(5)+', '+e.latlng.lng.toFixed(5)+' · pro kartu domu klepni na barevný bod';
   el('c-body').style.display = 'none';
   panoShow(e.latlng.lat, e.latlng.lng, '');
   apply();
@@ -319,11 +462,12 @@ map.on('click', function(e){
 function closeCard(){
   el('card').classList.remove('show'); el('card').classList.remove('big'); selId=null;
   if (panoObj) { try { panoObj.destroy(); } catch(e){} panoObj=null; }
-  Object.keys(markers).forEach(function(k){ markers[k].setStyle({radius:6, weight:1.5}); });
+  var r = isMobile()?8:6;
+  Object.keys(markers).forEach(function(k){ markers[k].setStyle({radius:r, weight:1.5}); });
   apply();
 }
 el('close').onclick = closeCard;
-document.addEventListener('keydown', function(e){ if (e.key==='Escape') closeCard(); });
+document.addEventListener('keydown', function(e){ if (e.key==='Escape') { closeCard(); asideClose(); keyDialog(false); } });
 
 ['q','rok','byty','kon','cast','zaver','obec','svjf','obchf'].forEach(function(id){
   el(id).addEventListener('input', function(){ el('rokv').textContent=el('rok').value; apply(); });
