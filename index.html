@@ -111,6 +111,13 @@ aside h2{margin:0;font-size:11px;letter-spacing:.06em;text-transform:uppercase;c
 #panowrap{position:relative;background:#111;flex:0 0 auto}
 #pano{width:100%;height:220px}
 #card.big #pano{height:55vh}
+/* mobil: karta v režimu náhledu – jen panorama, adresa, tlačítka */
+#card.mini{max-height:52%}
+#card.mini #pano{height:150px}
+#card.mini .body > *:not(.links){display:none}
+#card.mini .body{padding-top:8px}
+#more{display:none;width:100%;min-height:40px;border:1px solid var(--line);background:#f5f3ee;border-radius:10px;font-weight:600;font-size:13px}
+#card.mini #more,#card.full #more{display:block}
 #panomsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ddd;font-size:13px;text-align:center;padding:12px;pointer-events:none}
 #panomsg:empty{display:none}
 #panotitle{position:absolute;left:10px;bottom:8px;color:#fff;font-size:11px;background:rgba(0,0,0,.5);padding:3px 8px;border-radius:6px;pointer-events:none;max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -137,6 +144,11 @@ aside h2{margin:0;font-size:11px;letter-spacing:.06em;text-transform:uppercase;c
   #card.big{top:14px;width:calc(100% - 28px);border-radius:14px}
   #pano{height:260px}
   #card.big #pano{height:60vh}
+  #card.mini{max-height:none}
+  #card.mini #pano{height:260px}
+  #card.mini .body > *:not(.links){display:block}
+  #card.mini .body > .grid{display:grid}
+  #more{display:none!important}
   .links a{min-height:36px;font-size:12px;padding:0 11px}
 }
 </style>
@@ -183,6 +195,7 @@ aside h2{margin:0;font-size:11px;letter-spacing:.06em;text-transform:uppercase;c
     <div class="body" id="c-body">
       <div><span class="pill" id="c-pri"></span> <span class="pill" id="c-obch" style="background:#78716c"></span></div>
       <div class="links" id="c-links"></div>
+      <button id="more">Zobrazit detaily ▾</button>
       <div class="grid" id="c-grid"></div>
       <div class="note" id="c-note"></div>
       <div class="note" id="c-svj"></div>
@@ -306,6 +319,19 @@ function panoShow(lat, lon, title){
   }).catch(function(){ el('panomsg').textContent = 'Panorama se nepodařilo načíst.'; });
 }
 el('panobig').onclick = function(){ el('card').classList.toggle('big'); };
+// mobil: karta se otevírá jako náhled, tlačítko ji rozbalí / sbalí
+function cardMini(on){
+  el('card').classList.toggle('mini', on); el('card').classList.toggle('full', !on);
+  el('more').textContent = on ? 'Zobrazit detaily ▾' : 'Skrýt detaily ▴';
+}
+el('more').onclick = function(){ cardMini(!el('card').classList.contains('mini')); };
+// posune mapu tak, aby bod zůstal viditelný nad spodní kartou (mobil)
+function panAboveCard(lat, lon, zoom){
+  if (!isMobile()) { map.setView([lat,lon], zoom); return; }
+  map.setView([lat,lon], zoom, {animate:false});
+  var h = el('card').offsetHeight || 0;
+  map.panBy([0, h/2], {animate:false});
+}
 
 // ---------------------------------------------------------------------------
 // 4) Spodní panel s filtry / seznamem (mobil)
@@ -417,7 +443,9 @@ function select(kod, pan){
   var r = isMobile()?8:6;
   Object.keys(markers).forEach(function(k){ markers[k].setStyle({radius:r, weight:1.5}); });
   markers[kod].setStyle({radius:r+4, weight:3}); markers[kod].bringToFront();
-  if (pan) map.setView([x.lat,x.lon], Math.max(map.getZoom(),17));
+  el('card').classList.add('show'); cardMini(true);
+  if (pan) panAboveCard(x.lat, x.lon, Math.max(map.getZoom(),17));
+  else if (isMobile()) panAboveCard(x.lat, x.lon, map.getZoom());
 
   el('c-adr').textContent = x.adresa;
   el('c-sub').textContent = x.obec+' · '+(x.psc||'')+' '+(x.cast_obce||'')+' · k.ú. '+x.ku+', parc. '+x.parcela;
@@ -440,7 +468,6 @@ function select(kod, pan){
     + '<a href="'+x.mapy_url+'" target="_blank" rel="noopener">Mapa</a>'
     + '<a href="'+x.vdp_url+'" target="_blank" rel="noopener">RÚIAN</a>'
     + '<a href="https://nahlizenidokn.cuzk.gov.cz/" target="_blank" rel="noopener">Katastr</a>';
-  el('card').classList.add('show');
   el('c-body').style.display = '';
   panoShow(x.lat, x.lon, x.adresa);
   apply();
@@ -451,7 +478,7 @@ map.on('click', function(e){
   selId = null;
   var r = isMobile()?8:6;
   Object.keys(markers).forEach(function(k){ markers[k].setStyle({radius:r, weight:1.5}); });
-  el('card').classList.add('show');
+  el('card').classList.add('show'); cardMini(true);
   el('c-adr').textContent = 'Panorama – volný bod';
   el('c-sub').textContent = e.latlng.lat.toFixed(5)+', '+e.latlng.lng.toFixed(5)+' · pro kartu domu klepni na barevný bod';
   el('c-body').style.display = 'none';
@@ -460,7 +487,7 @@ map.on('click', function(e){
 });
 
 function closeCard(){
-  el('card').classList.remove('show'); el('card').classList.remove('big'); selId=null;
+  el('card').classList.remove('show'); el('card').classList.remove('big'); el('card').classList.remove('full'); selId=null;
   if (panoObj) { try { panoObj.destroy(); } catch(e){} panoObj=null; }
   var r = isMobile()?8:6;
   Object.keys(markers).forEach(function(k){ markers[k].setStyle({radius:r, weight:1.5}); });
