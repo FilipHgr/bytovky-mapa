@@ -107,6 +107,13 @@ aside h2{margin:0;font-size:11px;letter-spacing:.06em;text-transform:uppercase;c
 .note{font-size:12px;color:var(--mute);background:#f5f3ee;border-radius:8px;padding:8px 10px;line-height:1.45}
 .note a{color:var(--blue)}
 
+/* trasa: číslované body */
+.tnum{background:#1d4ed8;color:#fff;border:2px solid #fff;border-radius:50%;width:26px;height:26px;line-height:22px;text-align:center;font-size:11px;font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.tnum.done{background:#6b7280}
+.locbtn{width:40px;height:40px;line-height:40px;text-align:center;font-size:18px;background:#fff;cursor:pointer;display:block;text-decoration:none;color:#1c1917}
+.locbtn.on{background:#eef2ff;color:#1d4ed8}
+#fab button.t{background:#fff}
+#fab button.t.on{background:#1d4ed8;color:#fff}
 /* panorama */
 #panowrap{position:relative;background:#111;flex:0 0 auto}
 #pano{width:100%;height:220px}
@@ -179,6 +186,7 @@ aside h2{margin:0;font-size:11px;letter-spacing:.06em;text-transform:uppercase;c
   <div id="fab">
     <button id="btn-filtry" class="p">Filtry <span class="badge" id="fcnt">…</span></button>
     <button id="btn-seznam">Seznam</button>
+    <button id="btn-trasa" class="t">Trasa</button>
   </div>
   <div id="scrim"></div>
 
@@ -359,6 +367,85 @@ window.addEventListener('resize', function(){ showTab(el('tab-seznam').classList
 showTab('filtry');
 
 // ---------------------------------------------------------------------------
+// 4b) Moje poloha (GPS) – tlačítko 📍 vlevo pod zoomem
+// ---------------------------------------------------------------------------
+var meMarker = null, meCircle = null, watchId = null;
+var LocControl = L.Control.extend({
+  options:{position:'topleft'},
+  onAdd:function(){
+    var c = L.DomUtil.create('div','leaflet-bar');
+    var a = L.DomUtil.create('a','locbtn',c); a.href='#'; a.title='Moje poloha'; a.textContent='📍'; a.id='locbtn';
+    L.DomEvent.disableClickPropagation(c);
+    L.DomEvent.on(a,'click',function(e){ L.DomEvent.preventDefault(e); toggleLocate(); });
+    return c;
+  }
+});
+new LocControl().addTo(map);
+function toggleLocate(){
+  if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId=null; el('locbtn').classList.remove('on');
+    if (meMarker) { map.removeLayer(meMarker); map.removeLayer(meCircle); meMarker=null; } return; }
+  if (!navigator.geolocation) { alert('Prohlížeč neumí určit polohu.'); return; }
+  el('locbtn').classList.add('on');
+  var first = true;
+  watchId = navigator.geolocation.watchPosition(function(pos){
+    var ll = [pos.coords.latitude, pos.coords.longitude];
+    if (!meMarker) {
+      meMarker = L.circleMarker(ll,{radius:9,color:'#fff',weight:3,fillColor:'#2563eb',fillOpacity:1}).addTo(map);
+      meCircle = L.circle(ll,{radius:pos.coords.accuracy,color:'#2563eb',weight:1,fillOpacity:.1,interactive:false}).addTo(map);
+    } else { meMarker.setLatLng(ll); meCircle.setLatLng(ll); meCircle.setRadius(pos.coords.accuracy); }
+    meMarker.bringToFront();
+    if (first) { map.setView(ll, Math.max(map.getZoom(),16)); first=false; }
+  }, function(err){ el('locbtn').classList.remove('on'); watchId=null; alert('Polohu se nepodařilo zjistit: '+err.message); },
+  {enableHighAccuracy:true, maximumAge:5000, timeout:15000});
+}
+
+// ---------------------------------------------------------------------------
+// 4c) Trasa fotografování – číslované body z trasa.json, odškrtávání hotových
+// ---------------------------------------------------------------------------
+var trasaLayer = L.layerGroup(), trasaOn = false, trasa = [];
+var hotovo = JSON.parse(localStorage.getItem('trasa_hotovo') || '{}');
+fetch('trasa.json').then(function(r){ return r.ok ? r.json() : []; }).then(function(t){
+  trasa = t;
+  var line = L.polyline(t.map(function(p){ return [p.lat,p.lon]; }),{color:'#1d4ed8',weight:3,opacity:.6,dashArray:'6 6',interactive:false});
+  trasaLayer.addLayer(line);
+  t.forEach(function(p){
+    var ic = L.divIcon({className:'', html:'<div class="tnum'+(hotovo[p.n]?' done':'')+'" id="tn'+p.n+'">'+p.n+'</div>', iconSize:[26,26], iconAnchor:[13,13]});
+    var m = L.marker([p.lat,p.lon],{icon:ic, zIndexOffset:1000});
+    m.on('click', function(ev){ L.DomEvent.stop(ev); select(p.kod, false); });
+    m.bindTooltip(p.n+'. '+p.adresa);
+    trasaLayer.addLayer(m);
+  });
+  if (t.length) el('btn-trasa').textContent = 'Trasa ('+t.length+')';
+  else el('btn-trasa').style.display='none';
+});
+function toggleTrasa(){
+  trasaOn = !trasaOn;
+  if (trasaOn) { trasaLayer.addTo(map); if (trasa.length && !watchId) map.fitBounds(trasaLayer.getBounds().pad(0.05)); }
+  else map.removeLayer(trasaLayer);
+  el('btn-trasa').classList.toggle('on', trasaOn);
+}
+el('btn-trasa').onclick = toggleTrasa;
+// na počítači je tlačítko v liště skryté – přidej i jako ovládací prvek mapy
+var TrasaControl = L.Control.extend({
+  options:{position:'topleft'},
+  onAdd:function(){
+    var c = L.DomUtil.create('div','leaflet-bar');
+    var a = L.DomUtil.create('a','locbtn',c); a.href='#'; a.title='Trasa fotografování'; a.textContent='🚩'; a.id='trasabtn';
+    L.DomEvent.disableClickPropagation(c);
+    L.DomEvent.on(a,'click',function(e){ L.DomEvent.preventDefault(e); toggleTrasa(); a.classList.toggle('on', trasaOn); });
+    return c;
+  }
+});
+new TrasaControl().addTo(map);
+function bodTrasy(kod){ return trasa.filter(function(p){ return p.kod===kod; })[0]; }
+function hotovoToggle(n){
+  if (hotovo[n]) delete hotovo[n]; else hotovo[n]=1;
+  localStorage.setItem('trasa_hotovo', JSON.stringify(hotovo));
+  var d = el('tn'+n); if (d) d.classList.toggle('done', !!hotovo[n]);
+  var b = el('hotbtn'); if (b) b.textContent = hotovo[n] ? '✓ Vyfoceno (zrušit)' : 'Označit jako vyfoceno';
+}
+
+// ---------------------------------------------------------------------------
 // 5) Data domů, filtry, seznam
 // ---------------------------------------------------------------------------
 var domy = [], markers = {}, selId = null, footLayer = L.layerGroup();
@@ -451,6 +538,8 @@ function select(kod, pan){
   el('c-sub').textContent = x.obec+' · '+(x.psc||'')+' '+(x.cast_obce||'')+' · k.ú. '+x.ku+', parc. '+x.parcela;
   el('c-pri').textContent = 'Priorita: '+x.priorita; el('c-pri').style.background = COL[x.priorita];
   el('c-obch').textContent = 'Obchod: '+(x.obchod_stav||'nekontaktováno');
+  var bt = bodTrasy(kod);
+  el('c-adr').textContent = (bt ? bt.n+'. ' : '') + x.adresa;
   var g=[['Rok dokončení',x.rok||'neuveden'],['Bytů / podlaží',x.byty+' / '+(x.podlazi||'?')],['Konstrukce',x.konstrukce],['Vytápění',x.vytapeni],['Plyn',x.plyn||'?'],['Výtah',x.vytah||'?'],['Zastavěná pl.',x.zastavena_plocha?x.zastavena_plocha+' m²':'?'],['Podlahová pl.',x.podlahova_plocha?x.podlahova_plocha+' m²':'?']];
   el('c-grid').innerHTML = g.map(function(p){ return '<div><div class="k">'+p[0]+'</div><div class="v">'+p[1]+'</div></div>'; }).join('');
   var n = '<b>Zateplení – závěr:</b> '+(x.zaver||'neověřeno');
@@ -463,7 +552,8 @@ function select(kod, pan){
     : 'Bez SVJ v rejstříku – pravděpodobně družstvo, město nebo jeden vlastník (ověř v katastru).';
   // navigace: na mobilu otevře aplikaci Mapy.com, jinak web
   var nav = 'https://mapy.com/fnc/v1/route?end='+x.lon+','+x.lat;
-  el('c-links').innerHTML = '<a class="p" href="'+x.pano_url+'" target="_blank" rel="noopener">Panorama Mapy.com</a>'
+  el('c-links').innerHTML = (bt ? '<a href="#" id="hotbtn" onclick="hotovoToggle('+bt.n+');return false;" style="background:'+(hotovo[bt.n]?'#dcfce7':'#fff')+'">'+(hotovo[bt.n]?'✓ Vyfoceno (zrušit)':'Označit jako vyfoceno')+'</a>' : '')
+    + '<a class="p" href="'+x.pano_url+'" target="_blank" rel="noopener">Panorama Mapy.com</a>'
     + '<a href="'+nav+'" target="_blank" rel="noopener">Navigovat</a>'
     + '<a href="'+x.mapy_url+'" target="_blank" rel="noopener">Mapa</a>'
     + '<a href="'+x.vdp_url+'" target="_blank" rel="noopener">RÚIAN</a>'
