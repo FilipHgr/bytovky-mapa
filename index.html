@@ -250,7 +250,7 @@ aside h2{margin:0;font-size:11px;letter-spacing:.06em;text-transform:uppercase;c
       <div class="leg" style="padding-top:4px;border:0">TXT naimportuješ příkazem <code>python3 cli.py panorama --import soubor.txt</code>, pak <code>zaver</code> a <code>export</code>.</div>
     </div>
     <button id="reset">Zrušit filtry</button>
-    <div class="leg">Barvy: podle priority; po tvém posouzení <b style="color:#dc2626">červená</b> = nezatepleno (jet), <b style="color:#6b7280">šedá</b> = zatepleno.<br>Klepnutí na dům = karta + panorama fasády. Klepnutí do mapy = panorama z toho místa. Podklad a panorama: Mapy.com (Seznam.cz).</div>
+    <div class="leg">Barvy bodů: <b style="color:#9ca3af">šedá</b> = ještě neposouzeno, <b style="color:#dc2626">červená</b> = nezatepleno (jet), <b style="color:#2563eb">modrá</b> = zatepleno. Priorita je jen filtr.<br>Klepnutí na dům = karta + panorama fasády. Klepnutí do mapy = panorama z toho místa. Podklad a panorama: Mapy.com (Seznam.cz).</div>
   </div>
 
   <div class="pane" id="pane-seznam">
@@ -490,14 +490,15 @@ var domy = [], markers = {}, selId = null, footLayer = L.layerGroup();
 var POS_KODY = ['N','Z'];   // v mapě jen dvě volby; ostatní štítky (R, ?, G) se dají načíst z TXT
 var POS_POPIS = {'Z':'zatepleno','Z?':'asi zatepleno','N':'nezatepleno','N?':'asi nezatepleno','R':'rekonstrukce','?':'nevidím','G':'garáže / chyba'};
 var POS_TEXT = {'N':'Nezatepleno','Z':'Zatepleno'};
-var POS_COL = {'Z':'#9ca3af','Z?':'#9ca3af','N':'#dc2626','N?':'#ef4444','R':'#d97706','?':'#374151','G':'#374151'};
+var POS_COL = {'Z':'#2563eb','Z?':'#60a5fa','N':'#dc2626','N?':'#ef4444','R':'#d97706','?':'#374151','G':'#374151'};
+var COL_NONE = '#9ca3af';   // neposouzený dům
 var posudek = JSON.parse(localStorage.getItem('posudek') || '{}');
 function savePos(){ localStorage.setItem('posudek', JSON.stringify(posudek)); el('poscnt').textContent = Object.keys(posudek).length; }
-function barva(x){ return posudek[x.kod] ? POS_COL[posudek[x.kod]] : COL[x.priorita]; }
+function barva(x){ return posudek[x.kod] ? POS_COL[posudek[x.kod]] : COL_NONE; }
 function setPos(kod, p){
   if (posudek[kod] === p) delete posudek[kod]; else posudek[kod] = p;   // druhý klik = zrušit
   savePos();
-  if (markers[kod]) { var x = domy.filter(function(d){ return d.kod===kod; })[0]; markers[kod].setStyle({fillColor: barva(x)}); }
+  if (markers[kod]) { var x = domy.filter(function(d){ return d.kod===kod; })[0]; markers[kod].setStyle({fillColor: barva(x)}); (x._pg||[]).forEach(function(pg){ pg.setStyle({color: barva(x)}); }); }
   renderPos(kod); apply();
 }
 function renderPos(kod){
@@ -522,7 +523,7 @@ el('posimp').addEventListener('change', function(ev){
       posudek[t[0]] = t[1]; n++;
     });
     savePos();
-    domy.forEach(function(x){ if (markers[x.kod]) markers[x.kod].setStyle({fillColor: barva(x)}); });
+    domy.forEach(function(x){ if (markers[x.kod]) markers[x.kod].setStyle({fillColor: barva(x)}); (x._pg||[]).forEach(function(pg){ pg.setStyle({color: barva(x)}); }); });
     apply(); alert('Načteno '+n+' posouzení.');
   };
   r.readAsText(f, 'utf-8'); ev.target.value = '';
@@ -539,7 +540,8 @@ fetch('domy.json').then(function(r){ return r.json(); }).then(function(d){
   d.forEach(function(x){
     if (!x.lat) return;
     (x.obrys||[]).forEach(function(poly){
-      var pg = L.polygon(poly, {color:COL[x.priorita], weight:1.5, fillOpacity:.3});
+      var pg = L.polygon(poly, {color:barva(x), weight:1.5, fillOpacity:.3});
+      x._pg = x._pg || []; x._pg.push(pg);
       pg.on('click', function(ev){ L.DomEvent.stop(ev); select(x.kod, false); });
       pg.addTo(footLayer);
     });
