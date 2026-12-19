@@ -158,6 +158,7 @@ aside h2{margin:0;font-size:11px;letter-spacing:.06em;text-transform:uppercase;c
   #list button{padding:7px 9px;min-height:0;font-size:12px}
   #card{left:auto;top:14px;right:14px;bottom:14px;width:400px;max-width:calc(100% - 28px);max-height:none;border-radius:14px;box-shadow:0 8px 28px rgba(28,25,23,.16)}
   #card.big{top:14px;width:calc(100% - 28px);border-radius:14px}
+  #card.free{bottom:auto}
   #pano{height:260px}
   #card.big #pano{height:60vh}
   #card.mini{max-height:none}
@@ -266,6 +267,8 @@ aside h2{margin:0;font-size:11px;letter-spacing:.06em;text-transform:uppercase;c
 var API_KEY = window.MAPY_API_KEY || localStorage.getItem('mapy_api_key') || '';
 function el(id){ return document.getElementById(id); }
 var isMobile = function(){ return window.matchMedia('(max-width: 899px)').matches; };
+var isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+function markerR(){ return (isMobile() || isTouch) ? 9 : 6; }
 
 function keyDialog(show){ el('keydlg').classList.toggle('show', !!show); if (show) setTimeout(function(){ el('key').focus(); }, 50); }
 el('keybtn').onclick = function(){ keyDialog(true); };
@@ -541,7 +544,7 @@ fetch('domy.json').then(function(r){ return r.json(); }).then(function(d){
       pg.addTo(footLayer);
     });
     // na mobilu větší terč pro prst
-    var m = L.circleMarker([x.lat,x.lon], {radius: isMobile()?8:6, color:'#fff', weight:1.5, fillColor:barva(x), fillOpacity:1});
+    var m = L.circleMarker([x.lat,x.lon], {radius: markerR(), color:'#fff', weight:1.5, fillColor:barva(x), fillOpacity:1});
     m.on('click', function(ev){ L.DomEvent.stop(ev); select(x.kod, false); });
     if (!isMobile()) m.bindTooltip(x.obec+': '+x.adresa+' ('+(x.rok||'?')+', '+x.byty+' b.)');
     markers[x.kod] = m; m.addTo(map);
@@ -608,10 +611,10 @@ el('reset').onclick = function(){
 function select(kod, pan){
   selId = kod;
   var x = domy.filter(function(d){ return d.kod===kod; })[0]; if(!x) return;
-  var r = isMobile()?8:6;
+  var r = markerR();
   Object.keys(markers).forEach(function(k){ markers[k].setStyle({radius:r, weight:1.5}); });
   markers[kod].setStyle({radius:r+4, weight:3}); markers[kod].bringToFront();
-  el('card').classList.add('show'); cardMini(true);
+  el('card').classList.add('show'); el('card').classList.remove('free'); cardMini(true);
   if (pan) panAboveCard(x.lat, x.lon, Math.max(map.getZoom(),17));
   else if (isMobile()) panAboveCard(x.lat, x.lon, map.getZoom());
 
@@ -646,9 +649,22 @@ function select(kod, pan){
 }
 
 // Klepnutí do volné mapy = panorama z toho místa (bez karty domu)
+function nejblizsiDum(lat, lon, maxM){
+  var best = null, bd = 1e9;
+  domy.forEach(function(x){
+    if (!x.lat || !map.hasLayer(markers[x.kod])) return;
+    var dx = (x.lon-lon)*Math.cos(lat*Math.PI/180)*111320, dy = (x.lat-lat)*111320, d = Math.sqrt(dx*dx+dy*dy);
+    if (d < bd) { bd = d; best = x; }
+  });
+  return bd <= maxM ? best : null;
+}
 map.on('click', function(e){
+  // klepnutí blízko domu = vybrat dům (na dotykovém displeji je terč větší)
+  var blizko = nejblizsiDum(e.latlng.lat, e.latlng.lng, isTouch ? 40 : 25);
+  if (blizko) { select(blizko.kod, false); return; }
   selId = null;
-  var r = isMobile()?8:6;
+  var r = markerR();
+  el('card').classList.add('free');
   Object.keys(markers).forEach(function(k){ markers[k].setStyle({radius:r, weight:1.5}); });
   el('card').classList.add('show'); cardMini(true);
   el('c-adr').textContent = 'Panorama – volný bod';
@@ -661,8 +677,9 @@ map.on('click', function(e){
 function closeCard(){
   el('card').classList.remove('show'); el('card').classList.remove('big'); el('card').classList.remove('full'); selId=null;
   if (panoObj) { try { panoObj.destroy(); } catch(e){} panoObj=null; }
-  var r = isMobile()?8:6;
+  var r = markerR();
   Object.keys(markers).forEach(function(k){ markers[k].setStyle({radius:r, weight:1.5}); });
+  el('card').classList.remove('free');
   apply();
 }
 el('close').onclick = closeCard;
