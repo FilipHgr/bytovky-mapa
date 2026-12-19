@@ -314,16 +314,34 @@ new LogoControl().addTo(map);
 // ---------------------------------------------------------------------------
 // 3) Panorama – jedna instance v kartě, znovu se vytváří pro každé místo
 // ---------------------------------------------------------------------------
-var panoObj = null;
+var panoObj = null, panoPos = null;
+// 1. krok: statický snímek (rychlý, jeden obrázek otočený na dům); 2. krok: 360° až po klepnutí
 function panoShow(lat, lon, title){
+  panoPos = {lat:lat, lon:lon, title:title||''};
   el('panotitle').textContent = title || '';
-  el('panomsg').textContent = API_KEY ? 'Načítám panorama…' : 'Chybí API klíč Mapy.com (tlačítko 🔑 nahoře).';
   if (panoObj) { try { panoObj.destroy(); } catch(e){} panoObj = null; }
   el('pano').innerHTML = '';
-  if (!API_KEY || typeof Panorama === 'undefined') return;
+  if (!API_KEY) { el('panomsg').textContent = 'Chybí API klíč Mapy.com (tlačítko 🔑 nahoře).'; return; }
+  el('panomsg').textContent = 'Načítám snímek…';
+  var w = Math.min(1024, Math.round(el('pano').clientWidth * (L.Browser.retina?2:1))) || 800;
+  var h = Math.min(1024, Math.round(el('pano').clientHeight * (L.Browser.retina?2:1))) || 300;
+  var img = new Image();
+  img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;cursor:pointer';
+  img.alt = 'Panorama – klepni pro 360°';
+  img.onload = function(){ el('panomsg').textContent = ''; el('panotitle').textContent = (title ? title+' · ' : '') + 'klepni pro 360°'; };
+  img.onerror = function(){ el('pano').innerHTML=''; el('panomsg').textContent = 'Panorama tu není (do 80 m žádný snímek).'; };
+  img.onclick = function(){ panoLive(); };
+  img.src = 'https://api.mapy.com/v1/static/pano?lon='+lon+'&lat='+lat+'&width='+w+'&height='+h+'&yaw=point&radius=80&lang=cs&apikey='+API_KEY;
+  el('pano').appendChild(img);
+}
+// interaktivní 360° panorama (načte se až na vyžádání)
+function panoLive(){
+  if (!panoPos || typeof Panorama === 'undefined') return;
+  el('panomsg').textContent = 'Načítám 360°…';
+  el('pano').innerHTML = '';
   Panorama.panoramaFromPosition({
     parent: el('pano'),
-    lon: lon, lat: lat,
+    lon: panoPos.lon, lat: panoPos.lat,
     apiKey: API_KEY,
     radius: 80,          // hledej nejbližší snímek do 80 m
     yaw: 'point',        // otoč kameru směrem k zadanému bodu (= k domu)
@@ -337,11 +355,11 @@ function panoShow(lat, lon, title){
       el('panomsg').textContent = txt;
     } else {
       el('panomsg').textContent = '';
-      if (p.info && p.info.date) el('panotitle').textContent = (title ? title + ' · ' : '') + 'snímek ' + p.info.date;
+      el('panotitle').textContent = panoPos.title + (p.info && p.info.date ? (panoPos.title?' · ':'')+'snímek '+p.info.date : '');
     }
   }).catch(function(){ el('panomsg').textContent = 'Panorama se nepodařilo načíst.'; });
 }
-el('panobig').onclick = function(){ el('card').classList.toggle('big'); };
+el('panobig').onclick = function(){ el('card').classList.toggle('big'); if (!panoObj && panoPos) setTimeout(function(){ panoShow(panoPos.lat, panoPos.lon, panoPos.title); }, 50); };
 // mobil: karta se otevírá jako náhled, tlačítko ji rozbalí / sbalí
 function cardMini(on){
   el('card').classList.toggle('mini', on); el('card').classList.toggle('full', !on);
