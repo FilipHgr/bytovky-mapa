@@ -107,6 +107,15 @@ aside h2{margin:0;font-size:11px;letter-spacing:.06em;text-transform:uppercase;c
 .note{font-size:12px;color:var(--mute);background:#f5f3ee;border-radius:8px;padding:8px 10px;line-height:1.45}
 .note a{color:var(--blue)}
 
+/* posouzení z panoramy */
+.pos{display:flex;gap:6px;flex-wrap:wrap}
+.pos button{min-height:40px;min-width:44px;padding:0 10px;border-radius:10px;border:1px solid #d6d1c7;background:#fff;font-weight:700;font-size:13px}
+.pos button.on{color:#fff;border-color:transparent}
+.pos .lbl{width:100%;font-size:11px;color:#78716c}
+#posbox{display:flex;flex-direction:column;gap:6px}
+.ioRow{display:flex;gap:6px;flex-wrap:wrap}
+.ioRow button,.ioRow label{flex:1;min-height:40px;border-radius:10px;border:1px solid #d6d1c7;background:#fff;font-weight:600;font-size:12px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.ioRow input{display:none}
 /* trasa: číslované body */
 .tnum{background:#1d4ed8;color:#fff;border:2px solid #fff;border-radius:50%;width:26px;height:26px;line-height:22px;text-align:center;font-size:11px;font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 .tnum.done{background:#6b7280}
@@ -121,7 +130,7 @@ aside h2{margin:0;font-size:11px;letter-spacing:.06em;text-transform:uppercase;c
 /* mobil: karta v režimu náhledu – jen panorama, adresa, tlačítka */
 #card.mini{max-height:52%}
 #card.mini #pano{height:150px}
-#card.mini .body > *:not(.links){display:none}
+#card.mini .body > *:not(.links):not(.pos){display:none}
 #card.mini .body{padding-top:8px}
 #more{display:none;width:100%;min-height:40px;border:1px solid var(--line);background:#f5f3ee;border-radius:10px;font-weight:600;font-size:13px}
 #card.mini #more,#card.full #more{display:block}
@@ -153,7 +162,7 @@ aside h2{margin:0;font-size:11px;letter-spacing:.06em;text-transform:uppercase;c
   #card.big #pano{height:60vh}
   #card.mini{max-height:none}
   #card.mini #pano{height:260px}
-  #card.mini .body > *:not(.links){display:block}
+  #card.mini .body > *:not(.links):not(.pos){display:block}
   #card.mini .body > .grid{display:grid}
   #more{display:none!important}
   .links a{min-height:36px;font-size:12px;padding:0 11px}
@@ -203,6 +212,7 @@ aside h2{margin:0;font-size:11px;letter-spacing:.06em;text-transform:uppercase;c
     <div class="body" id="c-body">
       <div><span class="pill" id="c-pri"></span> <span class="pill" id="c-obch" style="background:#78716c"></span></div>
       <div class="links" id="c-links"></div>
+      <div class="pos" id="c-pos"></div>
       <button id="more">Zobrazit detaily ▾</button>
       <div class="grid" id="c-grid"></div>
       <div class="note" id="c-note"></div>
@@ -233,8 +243,13 @@ aside h2{margin:0;font-size:11px;letter-spacing:.06em;text-transform:uppercase;c
     <div class="f"><label for="zaver">Zateplení – závěr</label><select id="zaver"><option value="">Vše</option><option value="ZATEPLENO">zatepleno (jisté)</option><option value="pravděpodobně zatepleno">pravděpodobně zatepleno</option><option value="možná zatepleno">možná zatepleno (auto)</option><option value="NEZATEPLENO">NEZATEPLENO (jisté)</option><option value="pravděpodobně nezatepleno">pravděpodobně nezatepleno</option><option value="možná nezatepleno">možná nezatepleno (auto)</option><option value="PROBÍHÁ">probíhá rekonstrukce</option><option value="neověřeno">neověřeno</option><option value="OVĚŘIT">ověřit – garáže?</option></select></div>
     <div class="f"><label for="svjf">SVJ</label><select id="svjf"><option value="">Vše</option><option value="ano">jen se SVJ (kontakt)</option><option value="ne">jen bez SVJ</option></select></div>
     <div class="f"><label for="obchf">Stav obchodu</label><select id="obchf"><option value="">Vše</option></select></div>
+    <div class="f"><label for="posf">Moje posouzení (z mapy)</label><select id="posf"><option value="">Vše</option><option value="none">jen neposouzené</option><option value="N">nezatepleno (N, N?) – do terénu</option><option value="Z">zatepleno (Z, Z?)</option><option value="R">rekonstrukce / nejasné (R, ?, G)</option></select></div>
+    <div class="f" id="posbox"><h2>Posouzení – <span id="poscnt">0</span> domů</h2>
+      <div class="ioRow"><button id="posexp">Stáhnout TXT</button><label>Nahrát TXT<input type="file" id="posimp" accept=".txt"></label></div>
+      <div class="leg" style="padding-top:4px;border:0">TXT naimportuješ příkazem <code>python3 cli.py panorama --import soubor.txt</code>, pak <code>zaver</code> a <code>export</code>.</div>
+    </div>
     <button id="reset">Zrušit filtry</button>
-    <div class="leg">Klepnutí na dům = karta + panorama fasády. Klepnutí do mapy = panorama z toho místa. Podklad a panorama: Mapy.com (Seznam.cz).</div>
+    <div class="leg">Barvy: podle priority; po tvém posouzení <b style="color:#dc2626">červená</b> = nezatepleno (jet), <b style="color:#6b7280">šedá</b> = zatepleno, oranžová = rekonstrukce, tmavá = nejasné.<br>Klepnutí na dům = karta + panorama fasády. Klepnutí do mapy = panorama z toho místa. Podklad a panorama: Mapy.com (Seznam.cz).</div>
   </div>
 
   <div class="pane" id="pane-seznam">
@@ -450,6 +465,48 @@ function hotovoToggle(n){
 // ---------------------------------------------------------------------------
 var domy = [], markers = {}, selId = null, footLayer = L.layerGroup();
 
+// --- moje posouzení z panoramy (uloženo v prohlížeči, export do TXT pro pipeline) ---
+var POS_KODY = ['Z','Z?','N','N?','R','?','G'];
+var POS_POPIS = {'Z':'zatepleno','Z?':'asi zatepleno','N':'NEZATEPLENO','N?':'asi nezatepleno','R':'rekonstrukce','?':'nevidím','G':'garáže / chyba'};
+var POS_COL = {'Z':'#9ca3af','Z?':'#9ca3af','N':'#dc2626','N?':'#ef4444','R':'#d97706','?':'#374151','G':'#374151'};
+var posudek = JSON.parse(localStorage.getItem('posudek') || '{}');
+function savePos(){ localStorage.setItem('posudek', JSON.stringify(posudek)); el('poscnt').textContent = Object.keys(posudek).length; }
+function barva(x){ return posudek[x.kod] ? POS_COL[posudek[x.kod]] : COL[x.priorita]; }
+function setPos(kod, p){
+  if (posudek[kod] === p) delete posudek[kod]; else posudek[kod] = p;   // druhý klik = zrušit
+  savePos();
+  if (markers[kod]) { var x = domy.filter(function(d){ return d.kod===kod; })[0]; markers[kod].setStyle({fillColor: barva(x)}); }
+  renderPos(kod); apply();
+}
+function renderPos(kod){
+  var cur = posudek[kod];
+  el('c-pos').innerHTML = '<span class="lbl">Moje posouzení fasády'+(cur ? ': <b>'+POS_POPIS[cur]+'</b> (klik znovu zruší)' : ' – klepni podle panoramy')+'</span>'
+    + POS_KODY.map(function(k){ return '<button '+(cur===k?'class="on" style="background:'+POS_COL[k]+'"':'')+' title="'+POS_POPIS[k]+'" onclick="setPos(\''+kod+'\',\''+k+'\')">'+k+'</button>'; }).join('');
+}
+el('posexp').onclick = function(){
+  var lines = Object.keys(posudek).map(function(k){ return k+' '+posudek[k]; });
+  if (!lines.length) { alert('Zatím žádné posouzení.'); return; }
+  var blob = new Blob([lines.join('\n')+'\n'], {type:'text/plain;charset=utf-8'});
+  var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'stitky_web_'+new Date().toISOString().slice(0,10)+'.txt'; a.click();
+};
+el('posimp').addEventListener('change', function(ev){
+  var f = ev.target.files[0]; if (!f) return;
+  var r = new FileReader();
+  r.onload = function(){
+    var n = 0;
+    r.result.split(/\r?\n/).forEach(function(line){
+      var t = line.trim().split(/\s+/); if (t.length<2 || POS_KODY.indexOf(t[1])<0) return;
+      posudek[t[0]] = t[1]; n++;
+    });
+    savePos();
+    domy.forEach(function(x){ if (markers[x.kod]) markers[x.kod].setStyle({fillColor: barva(x)}); });
+    apply(); alert('Načteno '+n+' posouzení.');
+  };
+  r.readAsText(f, 'utf-8'); ev.target.value = '';
+});
+savePos();
+
 fetch('domy.json').then(function(r){ return r.json(); }).then(function(d){
   domy = d;
   var kons = {}, casti = {}, obce = {}, obch = {};
@@ -465,7 +522,7 @@ fetch('domy.json').then(function(r){ return r.json(); }).then(function(d){
       pg.addTo(footLayer);
     });
     // na mobilu větší terč pro prst
-    var m = L.circleMarker([x.lat,x.lon], {radius: isMobile()?8:6, color:'#fff', weight:1.5, fillColor:COL[x.priorita], fillOpacity:1});
+    var m = L.circleMarker([x.lat,x.lon], {radius: isMobile()?8:6, color:'#fff', weight:1.5, fillColor:barva(x), fillOpacity:1});
     m.on('click', function(ev){ L.DomEvent.stop(ev); select(x.kod, false); });
     if (!isMobile()) m.bindTooltip(x.obec+': '+x.adresa+' ('+(x.rok||'?')+', '+x.byty+' b.)');
     markers[x.kod] = m; m.addTo(map);
@@ -489,6 +546,11 @@ function pass(x){
   if (sf==='ano' && !x.svj_ico) return false;
   if (sf==='ne' && x.svj_ico) return false;
   if (el('obchf').value && (x.obchod_stav||'nekontaktováno')!==el('obchf').value) return false;
+  var pf = el('posf').value, pk = posudek[x.kod] || '';
+  if (pf==='none' && pk) return false;
+  if (pf==='N' && pk.charAt(0)!=='N') return false;
+  if (pf==='Z' && pk.charAt(0)!=='Z') return false;
+  if (pf==='R' && ['R','?','G'].indexOf(pk)<0) return false;
   var q = el('q').value.trim().toLowerCase();
   if (q) {
     var hay = (x.adresa+' '+x.obec+' '+(x.svj_nazev||'')+' '+(x.svj_ico||'')+' '+(x.svj_statutari||'')).toLowerCase();
@@ -505,7 +567,7 @@ function apply(){
   });
   domy.filter(pass).slice(0,150).forEach(function(x){
     var b=document.createElement('button');
-    b.innerHTML='<span class="dot" style="background:'+COL[x.priorita]+'"></span><span>'+x.obec+': '+x.adresa+'<br><span style="color:#78716c">'+(x.rok||'?')+' · '+x.byty+' bytů · '+(x.konstrukce||'').split(',')[0]+'</span></span>';
+    b.innerHTML='<span class="dot" style="background:'+barva(x)+'"></span><span>'+x.obec+': '+x.adresa+'<br><span style="color:#78716c">'+(x.rok||'?')+' · '+x.byty+' bytů · '+(x.konstrukce||'').split(',')[0]+'</span></span>';
     if (x.kod===selId) b.className='on';
     b.onclick=function(){ asideClose(); select(x.kod, true); };
     list.appendChild(b);
@@ -516,7 +578,7 @@ function apply(){
 }
 el('reset').onclick = function(){
   el('q').value=''; el('rok').value=1995; el('rokv').textContent='1995'; el('byty').value=5;
-  ['kon','obec','cast','zaver','svjf','obchf'].forEach(function(id){ el(id).value=''; });
+  ['kon','obec','cast','zaver','svjf','obchf','posf'].forEach(function(id){ el(id).value=''; });
   Array.prototype.forEach.call(document.querySelectorAll('.pri'), function(c){ c.checked = c.value!=='ověřit'; });
   apply();
 };
@@ -540,6 +602,7 @@ function select(kod, pan){
   el('c-obch').textContent = 'Obchod: '+(x.obchod_stav||'nekontaktováno');
   var bt = bodTrasy(kod);
   el('c-adr').textContent = (bt ? bt.n+'. ' : '') + x.adresa;
+  renderPos(kod);
   var g=[['Rok dokončení',x.rok||'neuveden'],['Bytů / podlaží',x.byty+' / '+(x.podlazi||'?')],['Konstrukce',x.konstrukce],['Vytápění',x.vytapeni],['Plyn',x.plyn||'?'],['Výtah',x.vytah||'?'],['Zastavěná pl.',x.zastavena_plocha?x.zastavena_plocha+' m²':'?'],['Podlahová pl.',x.podlahova_plocha?x.podlahova_plocha+' m²':'?']];
   el('c-grid').innerHTML = g.map(function(p){ return '<div><div class="k">'+p[0]+'</div><div class="v">'+p[1]+'</div></div>'; }).join('');
   var n = '<b>Zateplení – závěr:</b> '+(x.zaver||'neověřeno');
@@ -586,7 +649,7 @@ function closeCard(){
 el('close').onclick = closeCard;
 document.addEventListener('keydown', function(e){ if (e.key==='Escape') { closeCard(); asideClose(); keyDialog(false); } });
 
-['q','rok','byty','kon','cast','zaver','obec','svjf','obchf'].forEach(function(id){
+['q','rok','byty','kon','cast','zaver','obec','svjf','obchf','posf'].forEach(function(id){
   el(id).addEventListener('input', function(){ el('rokv').textContent=el('rok').value; apply(); });
 });
 Array.prototype.forEach.call(document.querySelectorAll('.pri'), function(c){ c.addEventListener('change', apply); });
