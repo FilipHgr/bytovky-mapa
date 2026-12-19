@@ -209,7 +209,7 @@ aside h2{margin:0;font-size:11px;letter-spacing:.06em;text-transform:uppercase;c
       <div id="panomsg"></div>
       <button id="panobig" title="Zvětšit / zmenšit" aria-label="Zvětšit panorama">⤢</button>
     </div>
-    <div class="head"><h3 id="c-adr"></h3><div style="color:#57534e;font-size:12px" id="c-sub"></div></div>
+    <div class="head"><h3 id="c-adr"></h3><div style="color:#57534e;font-size:12px" id="c-sub"></div><div id="c-svjline" style="font-size:13px;margin-top:6px"></div></div>
     <div class="body" id="c-body">
       <div><span class="pill" id="c-pri"></span> <span class="pill" id="c-obch" style="background:#78716c"></span></div>
       <div class="links" id="c-links"></div>
@@ -620,6 +620,9 @@ function select(kod, pan){
 
   el('c-adr').textContent = x.adresa;
   el('c-sub').textContent = x.obec+' · '+(x.psc||'')+' '+(x.cast_obce||'')+' · k.ú. '+x.ku+', parc. '+x.parcela;
+  el('c-svjline').innerHTML = x.svj_ico
+    ? '<b>'+x.svj_nazev+'</b> · IČO '+x.svj_ico+(x.svj_url ? ' · <a href="'+x.svj_url+'" target="_blank" rel="noopener" style="color:var(--blue)">rejstřík</a>' : '')
+    : '<span style="color:#78716c">bez SVJ v rejstříku (družstvo / město / jeden vlastník)</span>';
   el('c-pri').textContent = 'Priorita: '+x.priorita; el('c-pri').style.background = COL[x.priorita];
   el('c-obch').textContent = 'Obchod: '+(x.obchod_stav||'nekontaktováno');
   var bt = bodTrasy(kod);
@@ -667,7 +670,7 @@ map.on('click', function(e){
   el('card').classList.add('free');
   Object.keys(markers).forEach(function(k){ markers[k].setStyle({radius:r, weight:1.5}); });
   el('card').classList.add('show'); cardMini(true);
-  el('c-adr').textContent = 'Panorama – volný bod';
+  el('c-adr').textContent = 'Panorama – volný bod'; el('c-svjline').innerHTML = '';
   el('c-sub').textContent = e.latlng.lat.toFixed(5)+', '+e.latlng.lng.toFixed(5)+' · pro kartu domu klepni na barevný bod';
   el('c-body').style.display = 'none';
   panoShow(e.latlng.lat, e.latlng.lng, '');
