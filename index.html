@@ -109,7 +109,7 @@ aside h2{margin:0;font-size:11px;letter-spacing:.06em;text-transform:uppercase;c
 
 /* posouzení z panoramy */
 .pos{display:flex;gap:6px;flex-wrap:wrap}
-.pos button{min-height:40px;min-width:44px;padding:0 10px;border-radius:10px;border:1px solid #d6d1c7;background:#fff;font-weight:700;font-size:13px}
+.pos button{flex:1;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid #d6d1c7;background:#fff;font-weight:700;font-size:13px}
 .pos button.on{color:#fff;border-color:transparent}
 .pos .lbl{width:100%;font-size:11px;color:#78716c}
 #posbox{display:flex;flex-direction:column;gap:6px}
@@ -243,13 +243,13 @@ aside h2{margin:0;font-size:11px;letter-spacing:.06em;text-transform:uppercase;c
     <div class="f"><label for="zaver">Zateplení – závěr</label><select id="zaver"><option value="">Vše</option><option value="ZATEPLENO">zatepleno (jisté)</option><option value="pravděpodobně zatepleno">pravděpodobně zatepleno</option><option value="možná zatepleno">možná zatepleno (auto)</option><option value="NEZATEPLENO">NEZATEPLENO (jisté)</option><option value="pravděpodobně nezatepleno">pravděpodobně nezatepleno</option><option value="možná nezatepleno">možná nezatepleno (auto)</option><option value="PROBÍHÁ">probíhá rekonstrukce</option><option value="neověřeno">neověřeno</option><option value="OVĚŘIT">ověřit – garáže?</option></select></div>
     <div class="f"><label for="svjf">SVJ</label><select id="svjf"><option value="">Vše</option><option value="ano">jen se SVJ (kontakt)</option><option value="ne">jen bez SVJ</option></select></div>
     <div class="f"><label for="obchf">Stav obchodu</label><select id="obchf"><option value="">Vše</option></select></div>
-    <div class="f"><label for="posf">Moje posouzení (z mapy)</label><select id="posf"><option value="">Vše</option><option value="none">jen neposouzené</option><option value="N">nezatepleno (N, N?) – do terénu</option><option value="Z">zatepleno (Z, Z?)</option><option value="R">rekonstrukce / nejasné (R, ?, G)</option></select></div>
+    <div class="f"><label for="posf">Moje posouzení (z mapy)</label><select id="posf"><option value="">Vše</option><option value="none">jen neposouzené</option><option value="N">nezatepleno – do terénu</option><option value="Z">zatepleno</option></select></div>
     <div class="f" id="posbox"><h2>Posouzení – <span id="poscnt">0</span> domů</h2>
       <div class="ioRow"><button id="posexp">Stáhnout TXT</button><label>Nahrát TXT<input type="file" id="posimp" accept=".txt"></label></div>
       <div class="leg" style="padding-top:4px;border:0">TXT naimportuješ příkazem <code>python3 cli.py panorama --import soubor.txt</code>, pak <code>zaver</code> a <code>export</code>.</div>
     </div>
     <button id="reset">Zrušit filtry</button>
-    <div class="leg">Barvy: podle priority; po tvém posouzení <b style="color:#dc2626">červená</b> = nezatepleno (jet), <b style="color:#6b7280">šedá</b> = zatepleno, oranžová = rekonstrukce, tmavá = nejasné.<br>Klepnutí na dům = karta + panorama fasády. Klepnutí do mapy = panorama z toho místa. Podklad a panorama: Mapy.com (Seznam.cz).</div>
+    <div class="leg">Barvy: podle priority; po tvém posouzení <b style="color:#dc2626">červená</b> = nezatepleno (jet), <b style="color:#6b7280">šedá</b> = zatepleno.<br>Klepnutí na dům = karta + panorama fasády. Klepnutí do mapy = panorama z toho místa. Podklad a panorama: Mapy.com (Seznam.cz).</div>
   </div>
 
   <div class="pane" id="pane-seznam">
@@ -466,8 +466,9 @@ function hotovoToggle(n){
 var domy = [], markers = {}, selId = null, footLayer = L.layerGroup();
 
 // --- moje posouzení z panoramy (uloženo v prohlížeči, export do TXT pro pipeline) ---
-var POS_KODY = ['Z','Z?','N','N?','R','?','G'];
-var POS_POPIS = {'Z':'zatepleno','Z?':'asi zatepleno','N':'NEZATEPLENO','N?':'asi nezatepleno','R':'rekonstrukce','?':'nevidím','G':'garáže / chyba'};
+var POS_KODY = ['N','Z'];   // v mapě jen dvě volby; ostatní štítky (R, ?, G) se dají načíst z TXT
+var POS_POPIS = {'Z':'zatepleno','Z?':'asi zatepleno','N':'nezatepleno','N?':'asi nezatepleno','R':'rekonstrukce','?':'nevidím','G':'garáže / chyba'};
+var POS_TEXT = {'N':'Nezatepleno','Z':'Zatepleno'};
 var POS_COL = {'Z':'#9ca3af','Z?':'#9ca3af','N':'#dc2626','N?':'#ef4444','R':'#d97706','?':'#374151','G':'#374151'};
 var posudek = JSON.parse(localStorage.getItem('posudek') || '{}');
 function savePos(){ localStorage.setItem('posudek', JSON.stringify(posudek)); el('poscnt').textContent = Object.keys(posudek).length; }
@@ -481,7 +482,7 @@ function setPos(kod, p){
 function renderPos(kod){
   var cur = posudek[kod];
   el('c-pos').innerHTML = '<span class="lbl">Moje posouzení fasády'+(cur ? ': <b>'+POS_POPIS[cur]+'</b> (klik znovu zruší)' : ' – klepni podle panoramy')+'</span>'
-    + POS_KODY.map(function(k){ return '<button '+(cur===k?'class="on" style="background:'+POS_COL[k]+'"':'')+' title="'+POS_POPIS[k]+'" onclick="setPos(\''+kod+'\',\''+k+'\')">'+k+'</button>'; }).join('');
+    + POS_KODY.map(function(k){ return '<button '+(cur===k?'class="on" style="background:'+POS_COL[k]+'"':'')+' onclick="setPos(\''+kod+'\',\''+k+'\')">'+POS_TEXT[k]+'</button>'; }).join('');
 }
 el('posexp').onclick = function(){
   var lines = Object.keys(posudek).map(function(k){ return k+' '+posudek[k]; });
@@ -496,7 +497,7 @@ el('posimp').addEventListener('change', function(ev){
   r.onload = function(){
     var n = 0;
     r.result.split(/\r?\n/).forEach(function(line){
-      var t = line.trim().split(/\s+/); if (t.length<2 || POS_KODY.indexOf(t[1])<0) return;
+      var t = line.trim().split(/\s+/); if (t.length<2 || !POS_COL[t[1]]) return;
       posudek[t[0]] = t[1]; n++;
     });
     savePos();
