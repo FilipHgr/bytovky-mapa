@@ -247,6 +247,8 @@ aside h2{margin:0;font-size:11px;letter-spacing:.06em;text-transform:uppercase;c
     <div class="f"><label for="posf">Moje posouzení (z mapy)</label><select id="posf"><option value="">Vše</option><option value="none">jen neposouzené</option><option value="N">nezatepleno – do terénu</option><option value="Z">zatepleno</option><option value="G">nevhodné</option></select></div>
     <div class="f" id="posbox"><h2>Posouzení – <span id="poscnt">0</span> domů</h2>
       <div class="ioRow"><button id="posexp">Stáhnout TXT</button><label>Nahrát TXT<input type="file" id="posimp" accept=".txt"></label></div>
+      <div class="ioRow"><button id="prefill">Předvyplnit z dat</button><button id="posclear">Smazat vše</button></div>
+      <div class="leg" style="padding-top:4px;border:0">Předvyplnění: bez SVJ → nevhodné (žlutá), jistě zatepleno (dotace / panorama) → zatepleno (modrá). Tvoje ruční posouzení se nepřepisuje.</div>
       <div class="leg" style="padding-top:4px;border:0">TXT naimportuješ příkazem <code>python3 cli.py panorama --import soubor.txt</code>, pak <code>zaver</code> a <code>export</code>.</div>
     </div>
     <button id="reset">Zrušit filtry</button>
@@ -529,6 +531,19 @@ el('posimp').addEventListener('change', function(ev){
   r.readAsText(f, 'utf-8'); ev.target.value = '';
 });
 savePos();
+function prebarvi(){ domy.forEach(function(x){ if (markers[x.kod]) markers[x.kod].setStyle({fillColor: barva(x)}); (x._pg||[]).forEach(function(pg){ pg.setStyle({color: barva(x)}); }); }); }
+function prefill(){
+  var n = 0;
+  domy.forEach(function(x){
+    if (posudek[x.kod]) return;                                   // ruční posouzení má přednost
+    if (!x.svj_ico) { posudek[x.kod] = 'G'; n++; }                 // bez SVJ → nevhodné
+    else if ((x.zaver||'').indexOf('ZATEPLENO') === 0) { posudek[x.kod] = 'Z'; n++; }  // jisté zateplení
+  });
+  savePos(); prebarvi(); apply();
+  return n;
+}
+el('prefill').onclick = function(){ alert('Předvyplněno '+prefill()+' domů.'); };
+el('posclear').onclick = function(){ if (confirm('Opravdu smazat všechna posouzení v tomto prohlížeči?')) { posudek = {}; savePos(); localStorage.removeItem('prefill_v1'); prebarvi(); apply(); } };
 
 fetch('domy.json').then(function(r){ return r.json(); }).then(function(d){
   domy = d;
@@ -553,6 +568,7 @@ fetch('domy.json').then(function(r){ return r.json(); }).then(function(d){
   });
   function toggleFoot(){ if (map.getZoom()>=16) { if(!map.hasLayer(footLayer)) footLayer.addTo(map); } else if (map.hasLayer(footLayer)) map.removeLayer(footLayer); }
   map.on('zoomend', toggleFoot); toggleFoot();
+  if (!localStorage.getItem('prefill_v1')) { prefill(); localStorage.setItem('prefill_v1','1'); }
   apply();
 }).catch(function(){ el('cnt').textContent = 'domy.json se nenačetl'; });
 
